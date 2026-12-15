@@ -1,15 +1,21 @@
 name: msrc-sync
 # Pulls MSRC CVRF documents, compacts them, and pushes new/changed Microsoft CVEs to the KEV Watch Worker.
+# Auth: secrets.MSRC_PUSH_TOKEN (Worker push) + the workflow's own GITHUB_TOKEN (keepalive commit). No personal token is used.
 on:
   schedule:
     - cron: "37 */2 * * *"      # every 2 hours: daily revisions, out-of-band releases, newly-exploited flags
     - cron: "7 16-23 8-14 * *"  # hourly 16:00-23:00 UTC on days 8-14 (Patch Tuesday is the 2nd Tuesday, ~17:00-18:00 UTC)
+    - cron: "23 12 1 * *"       # keepalive: monthly heartbeat commit so GitHub never auto-disables the schedule (60 days without repo activity)
   workflow_dispatch:
     inputs:
       doc:
         description: "Only this document ID, e.g. 2026-Dec (optional)"
         required: false
         default: ""
+      keepalive:
+        description: "Also write the heartbeat commit now (true/false)"
+        required: false
+        default: "false"
 concurrency:
   group: msrc-sync
   cancel-in-progress: false
@@ -17,6 +23,7 @@ permissions:
   contents: read
 jobs:
   sync:
+    if: github.event.schedule != '23 12 1 * *'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -26,3 +33,19 @@ jobs:
           MSRC_PUSH_TOKEN: ${{ secrets.MSRC_PUSH_TOKEN }}
           ONLY_DOC: ${{ github.event.inputs.doc }}
         run: /usr/bin/time -v python3 msrc_sync.py "$ONLY_DOC"
+  keepalive:
+    if: github.event.schedule == '23 12 1 * *' || github.event.inputs.keepalive == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Heartbeat commit (uses this workflow's GITHUB_TOKEN)
+        run: |
+          date -u +%Y-%m-%dT%H:%M:%SZ > .keepalive
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .keepalive
+          git commit -m "keepalive $(date -u +%Y-%m)" || echo "nothing to commit"
+          git push
