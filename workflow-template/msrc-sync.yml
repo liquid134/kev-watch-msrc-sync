@@ -1,0 +1,28 @@
+name: msrc-sync
+# Pulls MSRC CVRF documents, compacts them, and pushes new/changed Microsoft CVEs to the KEV Watch Worker.
+on:
+  schedule:
+    - cron: "37 */2 * * *"      # every 2 hours: daily revisions, out-of-band releases, newly-exploited flags
+    - cron: "7 16-23 8-14 * *"  # hourly 16:00-23:00 UTC on days 8-14 (Patch Tuesday is the 2nd Tuesday, ~17:00-18:00 UTC)
+  workflow_dispatch:
+    inputs:
+      doc:
+        description: "Only this document ID, e.g. 2026-Dec (optional)"
+        required: false
+        default: ""
+concurrency:
+  group: msrc-sync
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync MSRC to KEV Watch
+        env:
+          MSRC_PUSH_TOKEN: ${{ secrets.MSRC_PUSH_TOKEN }}
+          ONLY_DOC: ${{ github.event.inputs.doc }}
+        run: /usr/bin/time -v python3 msrc_sync.py "$ONLY_DOC"
