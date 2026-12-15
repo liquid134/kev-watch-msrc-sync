@@ -10,7 +10,7 @@ API = "https://api.msrc.microsoft.com/cvrf/v3.0"
 WORKER = os.environ.get("KEV_WORKER_URL", "https://kev-watch.kevwatch.workers.dev").rstrip("/")
 TOKEN = os.environ.get("MSRC_PUSH_TOKEN", "")
 WINDOW_DAYS = int(os.environ.get("MSRC_WINDOW_DAYS", "75"))
-CHUNK = 250
+CHUNK = 120
 SEV_RANK = {"Critical": 4, "Important": 3, "Moderate": 2, "Low": 1}
 
 def family_code(family, name):
