@@ -64,7 +64,9 @@ def compact(doc):
                 if SEV_RANK.get(s, 0) > SEV_RANK.get(sev, 0): sev = s
         t1 = next(((t.get("Description") or {}).get("Value", "") for t in v.get("Threats", []) or [] if t.get("Type") == 1), "")
         kv = dict(x.split(":", 1) for x in t1.split(";") if ":" in x)
-        cvss = max([s.get("BaseScore") or 0 for s in v.get("CVSSScoreSets", []) or []] or [0])
+        sets = v.get("CVSSScoreSets", []) or []
+        top = max(sets, key=lambda s: s.get("BaseScore") or 0) if sets else {}
+        cvss = top.get("BaseScore") or 0
         kbs = {}
         for r in v.get("Remediations", []) or []:
             if r.get("Type") != 2: continue
@@ -83,7 +85,8 @@ def compact(doc):
         first = min((r.get("Date") or "" for r in revs), default="")
         rec = {"c": cve, "t": (v.get("Title") or {}).get("Value", "")[:200], "s": sev or "", "b": round(float(cvss), 1),
                "x": 1 if kv.get("Exploited", "").strip() == "Yes" else 0, "p": 1 if kv.get("Publicly Disclosed", "").strip() == "Yes" else 0,
-               "f": sorted(fams), "g": (note(v, 7) or [""])[0][:120], "k": sorted(kbs.values())[:40], "r": str(latest.get("Number", "")), "d": first[:10]}
+               "f": sorted(fams), "g": (note(v, 7) or [""])[0][:120], "k": sorted(kbs.values())[:40], "r": str(latest.get("Number", "")), "d": first[:10],
+               "v": (top.get("Vector") or "")[:120], "e": kv.get("Latest Software Release", "").strip()[:40], "o": kv.get("Older Software Release", "").strip()[:40]}
         rec["h"] = hashlib.sha1(json.dumps(rec, sort_keys=True).encode()).hexdigest()[:16]
         recs.append(rec)
     return recs
